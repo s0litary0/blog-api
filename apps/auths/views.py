@@ -19,6 +19,7 @@ from apps.auths.serializers.users import (
     UserDetailSerializer,
     UserUpdateSerializer,
 )
+from apps.auths.permissions import IsUserOwner
 from apps.auths.models import User
 
 
@@ -88,7 +89,7 @@ class UserViewSet(DRFResponseMixin, ViewSet):
         detail=False,
         url_path="me",
         url_name="me",
-        permission_classes=(IsAuthenticated,),
+        permission_classes=(IsAuthenticated, IsUserOwner,),
     )
     def me(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """Handle me"""

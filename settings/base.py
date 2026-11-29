@@ -14,6 +14,7 @@ ROOT_URLCONF = "settings.urls"
 WSGI_APPLICATION = "settings.wsgi.application"
 ASGI_APPLICATION = "settings.asgi.application"
 
+
 # -----------------------------------------------------
 # Apps
 # -----------------------------------------------------
@@ -37,8 +38,9 @@ PROJECT_APPS = [
 ]
 INSTALLED_APPS = DJANGO_AND_THIRD_PARTY_APPS + PROJECT_APPS
 
+
 # -----------------------------------------------------
-# Middleware / Templates / Validators
+# Middleware / Templates / Validators / Cache
 # -----------------------------------------------------
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -79,6 +81,16 @@ AUTH_PASSWORD_VALIDATORS = [
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_URL,  # noqa: F405
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
+
 
 # -----------------------------------------------------
 # Internalization
@@ -88,14 +100,30 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
+
+# -----------------------------------------------------
+# Celery
+# -----------------------------------------------------
+CELERY_BROKER_URL = REDIS_URL  # noqa: F405
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+
+
 # -----------------------------------------------------
 # Static / Media
 # -----------------------------------------------------
 STATIC_URL = "static/"
 
 
+# -----------------------------------------------------
+# Other
+# -----------------------------------------------------
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "auths.User"
+
 
 # -----------------------------------------------------
 # Unfold

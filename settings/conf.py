@@ -32,3 +32,8 @@ SIMPLE_JWT = {
     "SIGNING_KEY": SECRET_KEY,
     # "AUTH_HEADER_TYPES": ("JWT",), 
 }
+
+# -----------------------------------------------------
+# Redis
+# -----------------------------------------------------
+REDIS_URL = config("BLOG_REDIS_URL", cast=str)

@@ -1,6 +1,7 @@
 from typing import Any
 
 from django.db.models import Count, Q, Prefetch
+from django.core.cache import cache
 
 from rest_framework.viewsets import ViewSet
 from rest_framework.decorators import action
@@ -37,6 +38,14 @@ from apps.blogs.serializers.comments import (
 from apps.blogs.models import Category, Tag, Post, Comment
 from apps.blogs.paginators import PostPagination
 from apps.blogs.permissions import IsPostOwner, IsPostOwnerOrStaff
+from apps.blogs.tasks import send_new_comment_email
+
+
+CATEGORIES_CACHE_KEY = "categories:list"
+CATEGORIES_CACHE_TIMEOUT = 60 * 10  # 10 minutes
+
+TAGS_CACHE_KEY = "tags:list"
+TAGS_CACHE_TIMEOUT = 60 * 10  # 10 minutes
 
 
 class CategoryViewSet(DRFResponseMixin, ViewSet):
@@ -47,16 +56,16 @@ class CategoryViewSet(DRFResponseMixin, ViewSet):
     def list(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """List all categories"""
 
-        categories = self.queryset.all().order_by("name")
-        return self.get_drf_response(
-            request=request,
-            data=categories,
-            serializer_class=CategoryListSerializer,
-            many=True,
-            status_code=HTTP_200_OK,
-        )
+        data = cache.get(CATEGORIES_CACHE_KEY)
 
+        if data is None:
+            categories = self.queryset.all().order_by("name")
+            data = CategoryListSerializer(categories, many=True).data
+            cache.set(CATEGORIES_CACHE_KEY, data, CATEGORIES_CACHE_TIMEOUT)
+            
+        return DRFResponse(data=data, status=HTTP_200_OK)
 
+    
 class TagViewSet(DRFResponseMixin, ViewSet):
     """Tags ViewSet for handling category-related actions"""
 
@@ -65,14 +74,14 @@ class TagViewSet(DRFResponseMixin, ViewSet):
     def list(self, request: DRFRequest, *args: Any, **kwargs: Any) -> DRFResponse:
         """List all tags"""
 
-        tags = self.queryset.all().order_by("name")
-        return self.get_drf_response(
-            request=request,
-            data=tags,
-            serializer_class=TagListSerializer,
-            many=True,
-            status_code=HTTP_200_OK,
-        )
+        data = cache.get(TAGS_CACHE_KEY)
+
+        if data is None:
+            tags = self.queryset.all().order_by("name")
+            data = TagListSerializer(tags, many=True).data
+            cache.set(TAGS_CACHE_KEY, data, TAGS_CACHE_TIMEOUT)
+            
+        return DRFResponse(data=data, status=HTTP_200_OK)
 
 
 class PostViewSet(DRFResponseMixin, ViewSet):
@@ -201,7 +210,7 @@ class PostViewSet(DRFResponseMixin, ViewSet):
     ) -> DRFResponse:
         """Handle post comments-related requests"""
 
-        found_post: Post = Post.objects.prefetch_related(
+        found_post: Post = self.queryset.prefetch_related(
             Prefetch(
                 lookup="comments",
                 queryset=Comment.objects.select_related("author").order_by(
@@ -227,11 +236,14 @@ class PostViewSet(DRFResponseMixin, ViewSet):
         post_serializer = CommentCreateSerializer(data=request.data)
         if post_serializer.is_valid():
             new_comment = post_serializer.save(author=request.user, post=found_post)
+
+            if found_post.author != request.user:
+                send_new_comment_email.delay(comment_id=new_comment.id) # type: ignore
+
             return self.get_drf_response(
                 request=request,
                 data=new_comment,
                 serializer_class=CommentDetailSerializer,
                 status_code=HTTP_201_CREATED,
             )
-        else:
-            return DRFResponse(data=post_serializer.errors, status=HTTP_400_BAD_REQUEST)
+        return DRFResponse(data=post_serializer.errors, status=HTTP_400_BAD_REQUEST)
