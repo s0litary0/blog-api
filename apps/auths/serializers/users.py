@@ -46,13 +46,8 @@ class UserLoginSerializer(Serializer):
 
         user: User | None = User.objects.filter(email=email).first()
 
-        if not user:
-            raise ValidationError(
-                detail={"email": [f"User with email '{email}' does not exist."]}
-            )
-
-        if not user.check_password(password):
-            raise ValidationError(detail={"password": ["Incorrect password."]})
+        if not user or not user.check_password(password):
+            raise ValidationError(detail={"email": ["Invalid email or password."]})
 
         if not user.is_active:
             raise ValidationError(detail={"is_active": ["User is inactive."]})
@@ -94,6 +89,8 @@ class UserRegisterSerializer(UserBaseSerializer):
         return super().validate(attrs)
 
     def create(self, validated_data: dict[str, Any]):
+        """Create user intance"""
+
         return User.objects.create_user(
             email=validated_data["email"],
             password=validated_data["password"],

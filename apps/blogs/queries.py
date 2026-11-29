@@ -169,7 +169,7 @@ def posts_without_tags() -> QuerySet[Post]:
 def users_without_comments() -> QuerySet[User]:
     """Users who have never written a comment."""
 
-    return User.objects.filter(comment__isnull=True).distinct()
+    return User.objects.filter(comments__isnull=True).distinct()
 
 
 def posts_with_both_tags(first_slug: str, second_slug: str) -> QuerySet[Post]:
@@ -283,7 +283,7 @@ def average_comments_per_post() -> float:
 
     return round(
         Post.objects.filter(status=Post.Statuses.PUBLISHED)
-        .annotate(comment_count=Count("comment"))
+        .annotate(comment_count=Count("comments"))
         .aggregate(comment_number_avg=Avg("comment_count", default=0))[
             "comment_number_avg"
         ],
@@ -344,7 +344,7 @@ def users_activity() -> QuerySet[User]:
 
     return User.objects.annotate(
         post_count=Count("posts", distinct=True),
-        comment_count=Count("comment", distinct=True),
+        comment_count=Count("comments", distinct=True),
     )
 
 
@@ -389,7 +389,7 @@ def posts_with_popularity() -> QuerySet[Post]:
     NORMAL_COMMENT: str = "normal"
     QUIET_COMMENT: str = "quiet"
 
-    return Post.objects.annotate(comment_count=Count("comment")).annotate(
+    return Post.objects.annotate(comment_count=Count("comments")).annotate(
         popularity=Case(
             When(comment_count__gte=HOT_COMMENT_COUNT, then=Value(HOT_COMMENT)),
             When(comment_count__gte=NORMAL_COMMENT_COUNT, then=Value(NORMAL_COMMENT)),
@@ -512,7 +512,7 @@ def categories_with_published_posts() -> dict[str, list[str]]:
     categories = Category.objects.prefetch_related(prefetch).all()
 
     return {
-        category.name: [post.title for post in category.published_posts]
+        category.name: [post.title for post in getattr(category, "published_posts", [])]
         for category in categories
     }
 

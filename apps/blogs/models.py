@@ -67,7 +67,7 @@ class Post(Model):
 
 
 class Comment(Model):
-    post = ForeignKey(to=Post, on_delete=CASCADE)
-    author = ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    post = ForeignKey(to=Post, on_delete=CASCADE, related_name="comments")
+    author = ForeignKey(to=settings.AUTH_USER_MODEL, on_delete=CASCADE, related_name="comments")
     body = TextField(blank=True, default="")
     created_at = DateTimeField(auto_now_add=True)
